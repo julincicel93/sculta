@@ -82,6 +82,15 @@ fn base64_encode(input: &[u8]) -> String {
     out
 }
 
+/// `inspect` topics; `text` only when built with the `text-font` feature (schema stays byte-identical otherwise).
+fn inspect_topics() -> Vec<&'static str> {
+    let mut topics = vec!["deform", "curves", "uv", "normals", "remesh", "scene"];
+    if sculta_lang::TEXT_FONT {
+        topics.push("text");
+    }
+    topics
+}
+
 fn tools_schema() -> Value {
     json!([
         {
@@ -109,7 +118,7 @@ fn tools_schema() -> Value {
                 "properties": {
                     "topic": {
                         "type": "string",
-                        "enum": ["deform", "curves", "uv", "normals", "remesh", "scene"],
+                        "enum": inspect_topics(),
                         "description": "Spec topic."
                     },
                     "part": { "type": "string" },
@@ -934,15 +943,36 @@ mod tests {
     }
 
     #[test]
+    fn text_topic_is_advertised_and_served() {
+        if !sculta_lang::TEXT_FONT {
+            // Default builds: no `text` topic, so the schema and token budget are unchanged.
+            let mut scene = Scene::new();
+            assert!(handle_tool_call(&mut scene, "inspect", &json!({ "topic": "text" })).is_error);
+            return;
+        }
+        let schema = tools_schema();
+        let tools = schema.as_array().unwrap();
+        let inspect = tools.iter().find(|t| t["name"] == "inspect").unwrap();
+        let topics = inspect["inputSchema"]["properties"]["topic"]["enum"].as_array().unwrap();
+        assert!(topics.iter().any(|t| t == "text"), "inspect topic enum must advertise `text`: {topics:?}");
+
+        let mut scene = Scene::new();
+        let served = handle_tool_call(&mut scene, "inspect", &json!({ "topic": "text" }));
+        assert!(!served.is_error, "{}", served.text);
+        assert!(served.text.contains("font="), "{}", served.text);
+    }
+
+    #[test]
     fn schema_and_tool_parity() {
         let schema = tools_schema();
         let tools = schema.as_array().unwrap();
         let inspect = tools.iter().find(|t| t["name"] == "inspect").unwrap();
         let topic_prop = &inspect["inputSchema"]["properties"]["topic"];
-        assert_eq!(
-            topic_prop["enum"],
-            json!(["deform", "curves", "uv", "normals", "remesh", "scene"])
-        );
+        let mut expected = json!(["deform", "curves", "uv", "normals", "remesh", "scene"]);
+        if sculta_lang::TEXT_FONT {
+            expected.as_array_mut().unwrap().push(json!("text"));
+        }
+        assert_eq!(topic_prop["enum"], expected);
         assert!(topic_prop["description"].as_str().is_some());
 
         let export = tools.iter().find(|t| t["name"] == "export").unwrap();

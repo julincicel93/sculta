@@ -675,7 +675,7 @@ fn allowed_call_kwargs(name: &str) -> Option<&'static [&'static str]> {
         "sheet" => &["rows", "grid", "points", "pts", "thickness", "t", "wall", "wrap_u", "closed", "rot", "rotate", "at", "center", "z0"],
         "thread" | "helix" => &["r_minor", "r_min", "r_in", "r0", "r", "r_major", "r_maj", "r_out", "r1", "pitch", "p", "turns", "n", "segs", "segments", "rot", "rotate", "at", "center", "z0"],
         "sweep" => &["profile", "path", "closed", "scale_end", "taper", "twist", "twist_deg", "rot", "rotate", "at", "center", "z0"],
-        "text3d" | "text" => &["text", "size", "h", "height", "depth", "d", "t", "rot", "rotate", "at", "center", "z0"],
+        "text3d" | "text" => &["text", "size", "h", "height", "depth", "d", "t", "font", "align", "line_spacing", "rot", "rotate", "at", "center", "z0"],
         "gear" => &["teeth", "z", "n", "module", "m", "h", "height", "pressure_angle", "pa", "bore", "bore_r", "rot", "rotate", "at", "center", "z0"],
         "load_scene" | "load_solid" => &["path", "yup"],
         "load" | "import" => &["path", "file", "yup", "rot", "rotate", "at", "center", "z0"],
@@ -1637,6 +1637,46 @@ impl<'a> Parser<'a> {
         Ok((pos_args, kw_args, names))
     }
 
+    /// `text3d(..., font=...)`: TTF/OTF outlines read through the same asset / file-root rules as `load()`.
+    #[cfg(feature = "text-font")]
+    fn text_3d_font(
+        &self,
+        font: &str,
+        txt: &str,
+        (height, depth): (f64, f64),
+        kw: &HashMap<String, Val>,
+        op_id: u32,
+        ctx: &str,
+    ) -> Result<PolyMesh, String> {
+        use sculta_core::text_font::{make_text_3d_font, FontTextOpts, TextAlign};
+        let align = match kw.get("align") {
+            Some(v) => TextAlign::parse(v.as_str(ctx)?).map_err(|e| format!("{ctx}: {e}"))?,
+            None => TextAlign::Center,
+        };
+        let line_spacing = kw.get("line_spacing").map(|v| v.as_num(ctx)).transpose()?.unwrap_or(1.2);
+        let bytes = self
+            .scene
+            .read_asset_bytes(font, sculta_core::import::MAX_IMPORT_BYTES as u64)
+            .map_err(|e| format!("{ctx}: {e}"))?;
+        // Name the font by its file name only: error messages never echo full local paths.
+        let label = std::path::Path::new(font).file_name().and_then(|n| n.to_str()).unwrap_or(font);
+        let opts = FontTextOpts { height, depth, align, line_spacing };
+        make_text_3d_font(&bytes, label, txt, &opts, op_id).map_err(|e| format!("{ctx}: {e}"))
+    }
+
+    #[cfg(not(feature = "text-font"))]
+    fn text_3d_font(
+        &self,
+        _font: &str,
+        _txt: &str,
+        _size: (f64, f64),
+        _kw: &HashMap<String, Val>,
+        _op_id: u32,
+        ctx: &str,
+    ) -> Result<PolyMesh, String> {
+        Err(format!("{ctx}: text3d: font= is not available in this build (compiled without the 'text-font' feature)"))
+    }
+
     fn eval_call(
         &mut self,
         name: &str,
@@ -2311,8 +2351,17 @@ impl<'a> Parser<'a> {
                     .as_str(&ctx)?;
                 let h = get_num_any(1, &["size", "h", "height"], Some(0.5))?;
                 let d = get_num_any(2, &["depth", "d", "t"], Some(0.1))?;
-                sculta_core::primitives::make_text_3d(txt, h, d, op_id)
-                    .map_err(|e| format!("{ctx}: {e}"))?
+                match kw.get("font") {
+                    // Built-in 5x7 block font: unchanged behaviour, output and errors.
+                    None => {
+                        if kw.contains_key("align") || kw.contains_key("line_spacing") {
+                            return Err(format!("{ctx}: align=/line_spacing= require font="));
+                        }
+                        sculta_core::primitives::make_text_3d(txt, h, d, op_id)
+                            .map_err(|e| format!("{ctx}: {e}"))?
+                    }
+                    Some(font) => self.text_3d_font(font.as_str(&ctx)?, txt, (h, d), &kw, op_id, &ctx)?,
+                }
             }
             "gear" => {
                 let teeth = whole_count(get_num_any(0, &["teeth", "z", "n"], None)?, &ctx)?;

@@ -155,20 +155,43 @@ pub fn is_invariant_violation_err(err: &str) -> bool {
 /// Formal GBNF grammar for zero-syntax-error constrained decoding (llama.cpp / XGrammar / vLLM).
 pub const SPEC_PIPE_GBNF: &str = include_str!("../../../grammar/sculta_pipe.gbnf");
 
-/// Concise reference for Sculta-Pipe (~485 o200k tokens).
-/// Keeps core MCP tool schemas strictly under 800 tokens; advanced topics load on demand via `spec_topic`.
-pub const SPEC_PIPE: &str = r#"Sculta-Pipe (Z-up, watertight, default m; scalars persist):
+/// Builds [`SPEC_PIPE`]; `$font` / `$topic` are the `text-font`-only additions (empty otherwise),
+/// so default builds serve byte-identical spec text and MCP schemas.
+macro_rules! spec_pipe {
+    ($font:literal, $topic:literal) => {
+        concat!(r#"Sculta-Pipe (Z-up, watertight, default m; scalars persist):
 name = expr | op (multi-line |; _tmp local; del("name"); def f(a=1)=expr; [e for i in range(n)] (a mesh list pipes as its union; add/cut/union([..])); math +-*/ sqrt sin cos tan asin acos atan atan2 abs pi; last exports; pass --scene (CLI) or scene=true (MCP) to export/render ALL parts).
 Prims (at=(x,y,z)|[...], z0=Z, rot=(rx,ry,rz)):
 box(sx,sy,sz) cyl(r,h,segs=32,axis=z) [6:k*60deg] cone(r0,r1,h,segs=32) sphere(r,segs=32,rings=) torus(R,r,segs=32,rings=) pipe(ro,ri,h)
 revolve([(r,z),...],segs=32) extrude2d([(x,y),...],z0,z1,holes=) loft([(z,[(x,y),...]),...],t=0) sheet([[(x,y,z),...],...],t=0.02,closed=false) gear(z,m=,h=,bore=)
-arc_tube(center=,rx=,rz=,start=-90,end=90,r=) tube([(x,y,z),...],r=) thread(r0,r1,pitch,turns) text3d("T",height=,depth=)
+arc_tube(center=,rx=,rz=,start=-90,end=90,r=) tube([(x,y,z),...],r=) thread(r0,r1,pitch,turns) text3d("T",height=,depth="#, $font, r#")
 Ops (| or op(m,...); add/cut take at=):
 add(b,at=) cut(b,at=) intersect(b) mirror(x|y|z) array(n,step) radial(n,r=,axis=z) shell(t,open_top=true) subsurf(levels=1,crease=false)
 bevel(edges,w,segs=1) [vertical|top_rim|bottom_rim|outer_rim|sharp|all] extrude(faces,d) inset(faces,amt,depth=0) [top|bottom|sides|all]
 move(x,y,z) rot(rx,ry,rz) scale(sx,sy,sz) align(x|y|z,min|center|max,val) on(base) align_z0(z)
 mat(name,color=(r,g,b[,a]),metallic=0,roughness=0.5,alpha=1,emissive=(r,g,b),transmission=0,double_sided=false) color(r,g,b[,a]) smooth(angle=35) flat() group(path) inst(p,at=,rot=,group=) units("mm") [m|cm|mm|um|in|ft] clearance(a,b) section(part,z) features(part)
-Topics (inspect): deform(solidify,deform) curves(bezier,nurbs,sweep) uv(unwrap,decimate,vcolor) remesh(remesh,bisect,load) scene(group,inst)"#;
+Topics (inspect): deform(solidify,deform) curves(bezier,nurbs,sweep) uv(unwrap,decimate,vcolor) remesh(remesh,bisect,load) scene(group,inst)"#, $topic)
+    };
+}
+
+/// True when this build supports `text3d(font=...)` (the `text-font` Cargo feature).
+pub const TEXT_FONT: bool = cfg!(feature = "text-font");
+
+/// `spec_topic` names, `|`-separated (`text` only with the `text-font` feature).
+#[cfg(feature = "text-font")]
+pub const SPEC_TOPICS: &str = "deform|curves|uv|remesh|scene|text";
+/// `spec_topic` names, `|`-separated (`text` only with the `text-font` feature).
+#[cfg(not(feature = "text-font"))]
+pub const SPEC_TOPICS: &str = "deform|curves|uv|remesh|scene";
+
+/// Concise reference for Sculta-Pipe (~485 o200k tokens).
+/// Keeps core MCP tool schemas strictly under 800 tokens; advanced topics load on demand via `spec_topic`.
+#[cfg(feature = "text-font")]
+pub const SPEC_PIPE: &str = spec_pipe!(",font=", " text(font,align,line_spacing)");
+/// Concise reference for Sculta-Pipe (~485 o200k tokens).
+/// Keeps core MCP tool schemas strictly under 800 tokens; advanced topics load on demand via `spec_topic`.
+#[cfg(not(feature = "text-font"))]
+pub const SPEC_PIPE: &str = spec_pipe!("", "");
 
 /// Compact 1-line usage signature for progressive-topic ops, attached inline on errors to save an `inspect(topic=...)` turn.
 pub fn op_usage_hint(name: &str) -> Option<&'static str> {
@@ -224,6 +247,16 @@ pub fn spec_topic(topic: &str) -> Result<&'static str, String> {
              - `load(\"path.glb|obj|stl\")` — import external 3D asset (or uploaded key in sculta-server)\n\
              - `features(part)` — compile & cache compact CAD facts (planes, bores/bosses, symmetry, wall thickness)"
         ),
+        #[cfg(feature = "text-font")]
+        "text" | "font" | "text3d" => Ok(
+            "Sculta-Pipe // 3D Text & Fonts:\n\
+             - `text3d(\"Grüße\\nWelt\", height=10, depth=2, font=\"f.ttf\"|uploaded key, align=left|center|right, line_spacing=1.2)`\n\
+             - TTF/OTF outlines (font= resolves like load()), nonzero fill, height = cap height (descenders extend below), <=512 chars / 16 lines\n\
+             - `\\n` (backslash n) always breaks the line; strings have no escapes, so use '...' to print \" and \"...\" to print '\n\
+             - Overlapping lines merge (nonzero); one merged outline holds at most 32 holes (raise line_spacing)\n\
+             - FDM: height >= 6 mm keeps strokes wider than a 0.4 mm nozzle; sink text ~0.2 mm into a plate before add() (a flush on() union may stay unfused)\n\
+             - Without font=: built-in A-Z 0-9 block font (space - . _ :, max 64 chars)"
+        ),
         "scene" => Ok(
             "Sculta-Pipe // Multi-Object Scene Graph, Hierarchy & Instancing:\n\
              - `part = expr | group(\"pavilion/drum\")` or `group(\"pavilion/drum\", [\"a\", \"b\"])` — build nested glTF parent/child node hierarchies with zero booleans.\n\
@@ -233,7 +266,7 @@ pub fn spec_topic(topic: &str) -> Result<&'static str, String> {
              - Pass `scene: true` to MCP `export` (or `--scene` in `sculta eval` / `sculta render` / `sculta draw`) to export ALL named parts & instances together (`.glb`/`.blend` hierarchy, `.obj` `o <name>` groups, multi-`<object>` `.3mf`, multi-solid `.step`, combined `.stl`, and full-scene `.png`/`.svg` previews). Without `--scene`, only the last-modified part exports.\n\
              - Prefix temporary/helper meshes with `_` (e.g. `_bar = ...`) so they stay local and do not appear in `scene.parts` or `scene: true` exports; remove an existing named part or instance set with `del(\"name\")`."
         ),
-        other => Err(format!("unknown spec topic '{other}' (valid: deform, curves, uv, remesh, scene)")),
+        other => Err(format!("unknown spec topic '{other}' (valid: {})", SPEC_TOPICS.replace('|', ", "))),
     }
 }
 

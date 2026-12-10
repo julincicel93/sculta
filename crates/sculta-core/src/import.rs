@@ -8,7 +8,8 @@ use smallvec::SmallVec;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
+/// Largest file or uploaded asset accepted by `load()` and `text3d(font=...)`.
+pub const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_IMPORT_FACES: usize = 200_000;
 
 fn ensure_outward_winding_if_closed(mesh: &mut PolyMesh) {

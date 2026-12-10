@@ -59,7 +59,7 @@ Sculta ships two command-line executables backed by the same `sculta-lang` and `
 
 ### `spec`
 
-- Both CLIs: `spec [--dialect pipe|compact] [--topic <deform|curves|uv|normals|remesh|scene>] [--gbnf]` (also accepts topic as a positional argument, e.g. `sculta spec deform`).
+- Both CLIs: `spec [--dialect pipe|compact] [--topic <deform|curves|uv|normals|remesh|scene|text>] [--gbnf]` (also accepts topic as a positional argument, e.g. `sculta spec deform`; `text` only in builds with `--features text-font`).
 
 ## Exit codes
 

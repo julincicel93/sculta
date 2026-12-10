@@ -133,6 +133,21 @@ pub(crate) fn segs_properly_intersect(a: (f64, f64), b: (f64, f64), c: (f64, f64
         && ((d3 > 1e-11 && d4 < -1e-11) || (d3 < -1e-11 && d4 > 1e-11))
 }
 
+/// True if the direction from corner `v` towards `q` points strictly into the wedge spanned
+/// counter-clockwise from `v1 - v` to `v2 - v` (the interior angle of a CCW triangle at `v`).
+fn dir_in_wedge_2d(v: (f64, f64), v1: (f64, f64), v2: (f64, f64), q: (f64, f64)) -> bool {
+    let d = (q.0 - v.0, q.1 - v.1);
+    let e1 = (v1.0 - v.0, v1.1 - v.1);
+    let e2 = (v2.0 - v.0, v2.1 - v.1);
+    let dl = d.0.hypot(d.1);
+    if dl <= 1e-10 {
+        return false;
+    }
+    let c1 = e1.0 * d.1 - e1.1 * d.0;
+    let c2 = d.0 * e2.1 - d.1 * e2.0;
+    c1 > 1e-12 * e1.0.hypot(e1.1) * dl && c2 > 1e-12 * e2.0.hypot(e2.1) * dl
+}
+
 fn ear_clip_2d(poly: &[(f64, f64)], indices: &[usize]) -> Vec<[usize; 3]> {
     let mut rem: Vec<usize> = (0..poly.len()).collect();
     let mut tris = Vec::with_capacity(poly.len().saturating_sub(2));
@@ -152,13 +167,29 @@ fn ear_clip_2d(poly: &[(f64, f64)], indices: &[usize]) -> Vec<[usize; 3]> {
                 continue;
             }
             let mut has_inside = false;
-            for &k in &rem {
+            for (ri, &k) in rem.iter().enumerate() {
                 if k == ip || k == ic || k == inx { continue; }
                 let pk = poly[k];
-                // Ignore bridge duplicate coordinates
-                if (pk.0 - a.0).abs() < 1e-10 && (pk.1 - a.1).abs() < 1e-10 { continue; }
-                if (pk.0 - b.0).abs() < 1e-10 && (pk.1 - b.1).abs() < 1e-10 { continue; }
-                if (pk.0 - c.0).abs() < 1e-10 && (pk.1 - c.1).abs() < 1e-10 { continue; }
+                // A bridge duplicate of a corner is not "inside", but the polygon edges leaving
+                // it must not enter the triangle there (otherwise the ear overlaps them).
+                let corner = if (pk.0 - a.0).abs() < 1e-10 && (pk.1 - a.1).abs() < 1e-10 {
+                    Some((a, b, c))
+                } else if (pk.0 - b.0).abs() < 1e-10 && (pk.1 - b.1).abs() < 1e-10 {
+                    Some((b, c, a))
+                } else if (pk.0 - c.0).abs() < 1e-10 && (pk.1 - c.1).abs() < 1e-10 {
+                    Some((c, a, b))
+                } else {
+                    None
+                };
+                if let Some((v, v1, v2)) = corner {
+                    let q_prev = poly[rem[(ri + m - 1) % m]];
+                    let q_next = poly[rem[(ri + 1) % m]];
+                    if dir_in_wedge_2d(v, v1, v2, q_prev) || dir_in_wedge_2d(v, v1, v2, q_next) {
+                        has_inside = true;
+                        break;
+                    }
+                    continue;
+                }
                 if pt_in_tri_2d(pk, a, b, c) {
                     has_inside = true;
                     break;

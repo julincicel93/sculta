@@ -11,7 +11,7 @@
 //!   POST /v1/process                          -> Direct asset processor (import -> scale/center_z0/decimate -> export; optional `unit`)
 
 use sculta_core::{MeshInvariants, Scene};
-use sculta_lang::{eval_script, spec_topic, Dialect, SPEC_COMPACT, SPEC_PIPE, SPEC_PIPE_GBNF};
+use sculta_lang::{eval_script, spec_topic, Dialect, SPEC_COMPACT, SPEC_PIPE, SPEC_PIPE_GBNF, SPEC_TOPICS};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -117,7 +117,7 @@ fn parse_args() -> Config {
                      USAGE: sculta-server [--bind 127.0.0.1:8080] [--workers 4]\n\
                      ENDPOINTS:\n\
                        GET  /health\n\
-                       GET  /spec[?dialect=compact|gbnf=1|topic=deform|curves|uv|remesh|scene]\n\
+                       GET  /spec[?dialect=compact|gbnf=1|topic={SPEC_TOPICS}]\n\
                        POST /v1/eval\n\
                        POST /v1/process"
                 );

@@ -60,7 +60,7 @@ apples = sphere(0.04, at=[(0.3 * rand(i, 1), 0.2 * rand(i, 2), 0.04) for i in ra
 | `loft` | `loft([(z, [(x, y), ...]), ...])` | Lofted solid between planar cross-sections at heights `z`. |
 | `thread` | `thread(r0, r1, pitch, turns)` | Helical screw thread solid (`r0`/`r_minor`, `r1`/`r_major`). |
 | `sweep` | `sweep(profile2d, path3d, scale_end=1.0, twist=0.0, closed=false)` | Parallel-transport 3D rail sweep with optional taper and twist. |
-| `text3d` | `text3d("TEXT", height=0.5, depth=0.1)` | Watertight 3D extruded vector text (`size=` alias supported). |
+| `text3d` | `text3d("TEXT", height=0.5, depth=0.1, font="f.ttf", align="center", line_spacing=1.2)` | Watertight 3D extruded text (`size=` alias supported). Without `font=`: built-in A-Z 0-9 block font. With `font=` (builds with the opt-in `text-font` Cargo feature; TTF/OTF path or uploaded asset, resolved like `load()`): full Unicode of the font, nonzero fill, `height` = cap height, `\n` = new line, up to 512 characters / 16 lines. |
 
 ## Core `Sculta-Pipe` operators and queries
 

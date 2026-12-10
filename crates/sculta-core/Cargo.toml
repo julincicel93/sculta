@@ -4,12 +4,23 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+# Test fixtures (e.g. the Hack test font) are not part of the published crate.
+exclude = ["tests/fixtures/*"]
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
 smallvec = { version = "1.16", features = ["serde"] }
+# TrueType/OpenType outline reader for `text3d(font=...)` (MIT OR Apache-2.0, pure Rust, no deps).
+ttf-parser = { version = "0.25", optional = true, default-features = false, features = ["std"] }
+
+[features]
+default = []
+# Real TTF/OTF fonts in `text3d(font=...)`. Opt-in so the default core binaries and WASM bundle stay
+# unchanged in size and MCP tokens; enable with `--features text-font` on sculta-cli / sculta-mcp /
+# sculta-server / sculta-wasm.
+text-font = ["dep:ttf-parser"]
 
 [lints]
 workspace = true

@@ -21,6 +21,8 @@ pub mod export;
 pub mod export_opts;
 pub mod features;
 pub mod fs_roots;
+#[cfg(feature = "text-font")]
+pub mod fill2d;
 pub mod import;
 pub mod instancing;
 pub mod invariants;
@@ -35,6 +37,8 @@ pub mod selector;
 pub(crate) mod simd;
 pub mod spatial;
 pub mod step_brep;
+#[cfg(feature = "text-font")]
+pub mod text_font;
 pub mod units;
 pub mod uv;
 pub mod uv_policy;

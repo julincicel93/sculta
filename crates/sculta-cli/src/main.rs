@@ -11,6 +11,7 @@
 use sculta_core::{LintOptions, LintProfile, MeshInvariants, Scene, Unit};
 use sculta_lang::{
     eval_script_typed, spec_topic, Dialect, SPEC_COMPACT, SPEC_PIPE, SPEC_PIPE_GBNF,
+    SPEC_TOPICS,
 };
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -34,6 +35,7 @@ fn write_stdout_line(line: &str) -> bool {
 }
 
 fn print_help() {
+    let also = SPEC_TOPICS.trim_start_matches("deform|").replace('|', ", ");
     write_stdout_line(&format!(
         "sculta {VERSION} — pure-Rust headless 3D polyhedral modeling engine for AI agents\n\
          \n\
@@ -43,7 +45,7 @@ fn print_help() {
            sculta render [--scene] [--no-fs] [--allow-import-dir DIR] [--size 512] [--view quad|front|back|right|left|top|iso] --out preview.png [file|-]\n\
            sculta draw [--scene] [--no-fs] [--allow-import-dir DIR] --out blueprint.svg [file|-]\n\
            sculta inspect [--unit m|cm|mm|um|in|ft] [--yup|--no-yup] [--json] <file.(glb|obj|stl)>\n\
-           sculta spec [--dialect pipe|compact] [--topic deform|curves|uv|remesh|scene] [--gbnf]\n\
+           sculta spec [--dialect pipe|compact] [--topic {SPEC_TOPICS}] [--gbnf]\n\
            sculta version | --version | -V\n\
            sculta --help\n\
          \n\
@@ -68,7 +70,7 @@ fn print_help() {
          \n\
          EXAMPLES:\n\
            sculta eval --scene --out scene.glb --render preview.png scene.sculta\n\
-           sculta spec --topic deform     # also: curves, uv, remesh, scene\n\
+           sculta spec --topic deform     # also: {also}\n\
          \n\
          EXIT CODES:\n\
            0  Success\n\
@@ -110,7 +112,7 @@ fn main() {
                     }
                     "--topic" | "-t" => {
                         if i + 1 >= args.len() {
-                            eprintln!("ERR: --topic requires value (deform|curves|uv|remesh|scene)");
+                            eprintln!("ERR: --topic requires value ({SPEC_TOPICS})");
                             process::exit(2);
                         }
                         topic = Some(args[i + 1].clone());

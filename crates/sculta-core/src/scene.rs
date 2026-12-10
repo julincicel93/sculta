@@ -368,6 +368,28 @@ impl Scene {
         Ok(mesh)
     }
 
+    /// Raw bytes of an uploaded asset or a filesystem file (at most `max_bytes`), resolved
+    /// exactly like `load()`: uploaded assets first, then the sandbox / import-root rules.
+    #[cfg(feature = "text-font")]
+    pub fn read_asset_bytes(&self, path_or_key: &str, max_bytes: u64) -> Result<std::borrow::Cow<'_, [u8]>, String> {
+        if let Some(bytes) = self.assets.get(path_or_key) {
+            if bytes.len() as u64 > max_bytes {
+                return Err(format!("asset '{path_or_key}' exceeds max size ({max_bytes} bytes)"));
+            }
+            return Ok(std::borrow::Cow::Borrowed(bytes.as_slice()));
+        }
+        let path = self.resolve_import_path(path_or_key)?;
+        let len = std::fs::metadata(&path)
+            .map_err(|e| format!("read {}: {e}", path.display()))?
+            .len();
+        if len > max_bytes {
+            return Err(format!("file '{path_or_key}' exceeds max size ({max_bytes} bytes)"));
+        }
+        std::fs::read(&path)
+            .map(std::borrow::Cow::Owned)
+            .map_err(|e| format!("read {}: {e}", path.display()))
+    }
+
     fn resolve_import_path(&self, path_or_key: &str) -> Result<std::path::PathBuf, String> {
         if !self.allow_fs_import {
             return Err(format!(

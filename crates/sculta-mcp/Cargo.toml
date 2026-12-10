@@ -14,5 +14,9 @@ sculta-core = { path = "../sculta-core" }
 sculta-lang = { path = "../sculta-lang" }
 serde_json = "1.0"
 
+[features]
+# Real TTF/OTF fonts in `text3d(font=...)` (opt-in; adds the pure-Rust `ttf-parser` crate).
+text-font = ["sculta-core/text-font", "sculta-lang/text-font"]
+
 [lints]
 workspace = true

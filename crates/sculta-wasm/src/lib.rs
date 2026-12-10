@@ -140,7 +140,7 @@ pub extern "C" fn sculta_spec(dialect: u32, gbnf: u32) -> u32 {
     STATE.with(|st| st.borrow_mut().set_ok_str(text))
 }
 
-/// Return progressive on-demand domain spec for `topic` (`deform|curves|uv|remesh|scene`).
+/// Return progressive on-demand domain spec for `topic` (`deform|curves|uv|remesh|scene`, plus `text` with the `text-font` feature).
 ///
 /// # Safety
 ///
@@ -211,7 +211,8 @@ pub extern "C" fn sculta_session_free(id: u32) {
     });
 }
 
-/// Attach an in-memory binary asset (`.glb`, `.obj`, `.stl`) so `load("name")` works inside WASM.
+/// Attach an in-memory binary asset (`.glb`, `.obj`, `.stl`) so `load("name")` works inside WASM
+/// (also a `.ttf`/`.otf` for `text3d(font="name")` when built with the `text-font` feature).
 ///
 /// # Safety
 ///

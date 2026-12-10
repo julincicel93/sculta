@@ -11,5 +11,10 @@ sculta-core = { path = "../sculta-core" }
 [dev-dependencies]
 serde_json = "1.0"
 
+[features]
+default = []
+# Real TTF/OTF fonts in `text3d(font=...)` (forwards to sculta-core).
+text-font = ["sculta-core/text-font"]
+
 [lints]
 workspace = true
